@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+coverage
+.history
+*.tsbuildinfo
+next-env.d.ts
+
+# 피드백 저장 파일(IDEAS.md #3) — Stop 훅 prettier가 매번 리포맷하지 않도록.
+.feedback.json
+.feedback*.json
