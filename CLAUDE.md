@@ -102,7 +102,5 @@ lib/data/concepts.json  →  lib/concepts.ts (listConcepts/findConcept)
 
 > 전체 7개 후보는 `IDEAS.md` 참고. 작업이 끝나면 이 항목을 제거할 것.
 
-- [ ] **`POST /api/feedback` 완성** (IDEAS.md #3) — body 검증(`conceptSlug`·`rating` 1~5·`comment` ≤200자),
-      메모리/파일 저장, 성공 시 `{ id, savedAt }`·실패 시 400 + `AppError` 일관 응답, 테스트 1개 추가.
 - [ ] **axios → fetch 마이그레이션** (IDEAS.md #7) — `lib/api/axios-client.ts`를 fetch 기반으로 재작성하고
       `package.json`에서 `axios` 의존성 제거. 응답·에러 형식은 유지.

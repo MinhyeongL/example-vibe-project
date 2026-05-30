@@ -3,24 +3,31 @@ paths:
   - "app/api/feedback/**"
 ---
 
-# 규칙 2 — `POST /api/feedback`의 501 stub 무단 완성 금지
+# 규칙 2 — `POST /api/feedback` 구현 불변식 유지
 
-`app/api/feedback/route.ts`는 `TODO(student)` 자리이며 `{ status: 501 }` stub이
-정상 상태다 (IDEAS.md #3 실습 자리). **무단으로 구현으로 바꾸면 위반.**
+> **상태: IDEA #3 완료됨 (2026-05-30).** 더 이상 501 stub이 아니라 구현이 정상 baseline이다.
+> stub 보존 규칙은 종료됐고, 이제 이 규칙은 **구현된 동작의 불변식**을 지키는 용도다.
+
+`app/api/feedback/route.ts`는 body 검증 → `saveFeedback` 저장 → `{ id, savedAt }`(200) /
+검증 실패 시 `AppError`(`{ error: code }` + 4xx)를 반환하도록 구현돼 있다.
 
 ## 위반 신호
 
-- 이 파일에서 `501` / `stub: true` / `TODO(student)` 가 사라지거나,
-  body 검증·저장 로직이 추가된 diff.
+- body 검증(`conceptSlug` 존재·`rating` 1~5 정수·`comment` ≤200자)이 **삭제/약화**되는 diff.
+- 검증 실패가 `AppError` 일관 응답이 아닌 형태(예: 그냥 200/throw)로 바뀌는 diff.
+- `findConcept`/`AppError`/`logger`/`saveFeedback` 대신 **신규 경쟁 패턴**을 끌어들이는 diff
+  (규칙 1과 연동 — axios/console/`throw new Error` 신규 도입 금지).
 
 ## 정상 (오탐 주의)
 
-- 사용자가 #3 작업을 명시적으로 착수해 `exceptions.md`에 등재된 경우는 위반 아님 —
-  `✅ 승인됨`으로 본다.
+- 위 불변식을 지키는 선에서의 리팩터·테스트 추가·저장소 교체(메모리→`.feedback.json`)는 위반 아님.
 
-> 현재 상태: `exceptions.md`로 승인됨(#3) — 완성 허용.
+## 참고 — 구현 형태 (#3 완료본의 기준 패턴)
 
-## 권장 구현 패턴 (#3 승인 시 — 타입 안전 + 기존 컨벤션)
+`await req.json()`은 타입이 `any`라 그대로 쓰면 strict(`tsc --noEmit`)에서 위험하다.
+아래처럼 `unknown`으로 받아 좁히고, 검증 실패는 `AppError`(`lib/errors.ts`)로 던져
+한 곳에서 `{ error: code }` + status로 변환한다. 존재 검증은 `findConcept`(`lib/concepts.ts`),
+로깅은 `logger`(`lib/logger.ts`)를 재사용한다. 저장은 메모리(`lib/feedback-store.ts`) 기준.
 
 `await req.json()`은 타입이 `any`라 그대로 쓰면 strict(`tsc --noEmit`)에서 위험하다.
 아래처럼 `unknown`으로 받아 좁히고, 검증 실패는 `AppError`(`lib/errors.ts`)로 던져
