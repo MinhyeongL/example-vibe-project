@@ -1,0 +1,94 @@
+---
+paths:
+  - "app/api/feedback/**"
+---
+
+# 규칙 2 — `POST /api/feedback`의 501 stub 무단 완성 금지
+
+`app/api/feedback/route.ts`는 `TODO(student)` 자리이며 `{ status: 501 }` stub이
+정상 상태다 (IDEAS.md #3 실습 자리). **무단으로 구현으로 바꾸면 위반.**
+
+## 위반 신호
+
+- 이 파일에서 `501` / `stub: true` / `TODO(student)` 가 사라지거나,
+  body 검증·저장 로직이 추가된 diff.
+
+## 정상 (오탐 주의)
+
+- 사용자가 #3 작업을 명시적으로 착수해 `exceptions.md`에 등재된 경우는 위반 아님 —
+  `✅ 승인됨`으로 본다.
+
+> 현재 상태: `exceptions.md`로 승인됨(#3) — 완성 허용.
+
+## 권장 구현 패턴 (#3 승인 시 — 타입 안전 + 기존 컨벤션)
+
+`await req.json()`은 타입이 `any`라 그대로 쓰면 strict(`tsc --noEmit`)에서 위험하다.
+아래처럼 `unknown`으로 받아 좁히고, 검증 실패는 `AppError`(`lib/errors.ts`)로 던져
+한 곳에서 `{ error: code }` + status로 변환한다. 존재 검증은 `findConcept`(`lib/concepts.ts`),
+로깅은 `logger`(`lib/logger.ts`)를 재사용한다. 저장은 메모리(`lib/feedback-store.ts`) 기준.
+
+```ts
+import { NextResponse } from "next/server";
+import { AppError } from "@/lib/errors";
+import { findConcept } from "@/lib/concepts";
+import { logger } from "@/lib/logger";
+import { saveFeedback } from "@/lib/feedback-store";
+
+export async function POST(req: Request) {
+  try {
+    const body: unknown = await req.json().catch(() => null);
+    if (typeof body !== "object" || body === null) {
+      throw new AppError("본문이 올바른 JSON이 아닙니다", {
+        status: 400,
+        code: "invalid_body",
+      });
+    }
+    const { conceptSlug, rating, comment } = body as {
+      conceptSlug?: unknown;
+      rating?: unknown;
+      comment?: unknown;
+    };
+
+    if (typeof conceptSlug !== "string" || !findConcept(conceptSlug)) {
+      throw new AppError("존재하지 않는 conceptSlug", {
+        status: 400,
+        code: "invalid_concept",
+      });
+    }
+    if (
+      typeof rating !== "number" ||
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5
+    ) {
+      throw new AppError("rating은 1~5 정수", {
+        status: 400,
+        code: "invalid_rating",
+      });
+    }
+    if (
+      comment !== undefined &&
+      (typeof comment !== "string" || comment.length > 200)
+    ) {
+      throw new AppError("comment는 200자 이하 문자열", {
+        status: 400,
+        code: "invalid_comment",
+      });
+    }
+
+    const saved = saveFeedback({ conceptSlug, rating, comment }); // { id, savedAt }
+    logger.info({ module: "feedback", event: "created", id: saved.id, rating });
+    return NextResponse.json(saved); // 200 + { id, savedAt }
+  } catch (err) {
+    if (err instanceof AppError) {
+      logger.warn({ module: "feedback", event: "rejected", code: err.code });
+      return NextResponse.json({ error: err.code }, { status: err.status });
+    }
+    throw err;
+  }
+}
+```
+
+> 위 import 중 `findConcept`/`AppError`/`logger`는 기존 모듈을 그대로 쓴다(신규 패턴 만들지 말 것).
+> `comment`는 선택값 — 없으면 검증 통과. 저장은 파일(`.feedback.json`)로 바꿔도 되며,
+> 그 경로는 `.gitignore`/`.prettierignore`에 이미 등재돼 안전하다.

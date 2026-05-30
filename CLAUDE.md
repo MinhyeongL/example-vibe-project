@@ -15,14 +15,16 @@ Claude Code 핵심 개념을 한국어로 시각화한 페이지와 학습자가
 
 ---
 
-## 1. 절대 규칙
+## 1. 절대 규칙 (요약 — 상세·예외는 `.claude/rules/` 참조)
 
-- **의도적으로 심어둔 경쟁 패턴을 무단으로 통일하지 마라.** 이 repo는 axios/fetch, `logger`/`console.log`,
-  `AppError`/`throw new Error`가 일부러 공존하는 교보재다 (Ch03 "50% 룰" 적발용). 명시적으로 요청받았을 때만 정리한다.
-- **`POST /api/feedback`의 501 stub을 임의로 완성하지 마라.** `TODO(student)` 자리이며 버그가 아니다 (IDEAS.md #3).
-- **테스트를 `app/`·`lib/` 안에 두지 마라.** 모든 테스트는 `tests/` 아래에만 작성한다.
-- **새 색·스타일을 인라인 hex로 박지 마라.** `app/globals.css`의 `@theme` CSS 변수 토큰을 추가·사용한다 (다크 전용).
-- **`concepts.json`을 우회해 개념 데이터를 하드코딩하지 마라.** 데이터의 단일 출처는 `lib/data/concepts.json`이다.
+1. 의도적 경쟁 패턴(axios/fetch, logger/console, AppError/Error) 무단 통일 금지 — `competing-patterns.md`
+2. `POST /api/feedback` 501 stub 무단 완성 금지 — `feedback-stub.md`
+3. 테스트는 `tests/` 아래에만 — `test-location.md`
+4. 새 색은 인라인 hex 금지, `@theme` 토큰 사용 (다크 전용) — `style-tokens.md`
+5. `concepts.json` 우회 데이터 하드코딩 금지 — `concepts-source.md`
+
+> 각 규칙의 위반 신호·오탐·**현재 승인된 예외**는 `.claude/rules/`가 단일 출처다 (세션마다 통째로
+> 로딩하지 않고 rule-check가 필요할 때 읽는다). 규칙을 한시 면제할 땐 `.claude/rules/exceptions.md`에 등재한다.
 
 ---
 

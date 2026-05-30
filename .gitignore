@@ -8,3 +8,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 coverage
+
+# 피드백 저장(IDEAS.md #3) — 파일 저장 방식을 택해도 커밋·status를 오염시키지 않도록.
+.feedback.json
+.feedback*.json

@@ -28,63 +28,38 @@ git diff main...HEAD --name-only 2>/dev/null   # (브랜치 작업 중이면) ma
 "검토할 변경 없음"으로 끝낸다. 각 파일의 실제 변경 라인은 `git diff <file>`로 본다.
 **추가/수정된(+) 라인 위주로** 보되, 삭제(−)도 규칙1·2에선 중요하다(아래).
 
-## 2. 점검할 절대 규칙 5개와 탐지 신호
+## 2. 점검할 절대 규칙 — 단일 출처는 `.claude/rules/`
 
-각 규칙마다 **위반 신호**와 **정상(오탐)**을 구분한다. 핵심은 "존재"가 아니라
-"이번 diff가 만든 변화"를 본다는 것.
+규칙의 상세 서술(위반 신호·오탐)은 이 파일에 적지 않는다. **`.claude/rules/`가 단일 출처**다.
+점검 전에 아래를 모두 읽어 그 내용에 따라 판정한다:
 
-### 규칙 1 — 의도적 경쟁 패턴의 무단 통일 금지
+```bash
+ls .claude/rules/                 # 규칙 파일 목록 확인
+# 각 규칙 파일을 읽는다:
+#   competing-patterns.md  (규칙1) · feedback-stub.md (규칙2) · test-location.md (규칙3)
+#   style-tokens.md        (규칙4) · concepts-source.md (규칙5)
+# 그리고 반드시:
+#   exceptions.md          (현재 승인된 일탈 원장)
+```
 
-이 repo는 `axios`/`fetch`, `logger`/`console.log`, `AppError`/`throw new Error`가
-일부러 공존한다. **명시적 요청 없이 한쪽으로 통일하면 위반.**
+각 규칙 파일의 `## 위반 신호` / `## 정상(오탐 주의)` 항목이 판정 기준이다. 핵심은 "존재"가
+아니라 **"이번 diff가 만든 변화가 그 규칙의 의도를 깨는가"**를 보는 것.
 
-- 위반 신호:
-  - `lib/api/axios-client.ts` 삭제, 또는 그 안에서 `axios` → `fetch` 재작성
-  - `package.json`에서 `axios` 의존성 제거
-  - `console.log(` → `logger.` 로의 치환, 또는 그 반대
-  - `throw new Error(` → `new AppError(` 로의 치환(또는 반대)
-  - 한 패턴이 통째로 사라지는 diff
-- 정상(오탐 주의): 새 코드가 **기존 파일의 기존 패턴을 그대로 따르는** 경우는 위반 아님.
-  (예: 원래 axios 쓰던 파일에 axios 호출 추가)
+### exceptions.md — 승인된 일탈 우선 적용
 
-### 규칙 2 — `POST /api/feedback`의 501 stub 무단 완성 금지
-
-`app/api/feedback/route.ts`는 `TODO(student)` 자리이며 `{ status: 501 }` stub이
-정상 상태다. **이를 구현으로 바꾸면 위반.**
-
-- 위반 신호: 이 파일에서 `501` / `stub: true` / `TODO(student)` 가 사라지거나,
-  body 검증·저장 로직이 추가된 diff.
-
-### 규칙 3 — 테스트를 `app/`·`lib/` 안에 두지 마라
-
-모든 테스트는 `tests/` 아래에만.
-
-- 위반 신호: `app/**/*.test.ts(x)` 또는 `lib/**/*.test.ts(x)` 신규 파일,
-  혹은 `app/`·`lib/` 안에 `describe(`/`it(`/`test(` 추가.
-
-### 규칙 4 — 새 색·스타일을 인라인 hex로 박지 마라
-
-색 토큰의 단일 출처는 `app/globals.css`의 `@theme {}` CSS 변수다.
-
-- 위반 신호: `.tsx`/`.ts`에 추가된 인라인 hex (`#fff`, `#a855f7` 등
-  `style={{ color: "#..." }}` 또는 className 임의 hex), 또는 `globals.css`의
-  `@theme {}` **밖**에 추가된 hex.
-- 정상: `var(--color-*)` 토큰 사용, `@theme {}` 안에 새 토큰 추가하는 것은 OK.
-  기존 `@theme`/`.surface` 등 globals.css 안의 hex/rgba는 기존값이라 무관.
-
-### 규칙 5 — `concepts.json`을 우회한 개념 데이터 하드코딩 금지
-
-개념 데이터의 단일 출처는 `lib/data/concepts.json`.
-
-- 위반 신호: 컴포넌트/route/페이지에 개념 항목(제목·slug·설명 등)을 배열/객체로
-  직접 박아넣는 diff. `lib/concepts.ts`(listConcepts/findConcept) 경유가 아닌 하드코딩.
+`exceptions.md`에 등재된 변경은 **위반이 아니다.** 어떤 diff가 특정 규칙의 위반 신호에
+해당하더라도, 그 변경이 `exceptions.md` 등재 항목의 "허용 범위" 안이면 `❌`가 아니라
+**`✅ 승인됨`**으로 보고하고 등재 근거(승인일·근거 줄)를 한 줄 인용한다.
+(예: 규칙2 feedback-stub 완성은 #3이 등재돼 있으면 승인됨.)
 
 ## 3. 판정 방법
 
 1. scope의 변경 파일 목록을 만든다.
-2. 각 파일의 `git diff`를 읽고, 위 5개 규칙 신호에 해당하는 라인을 찾는다.
-3. 의심 라인은 **규칙 의도에 비춰 추론**으로 확정한다 (단순 패턴 매칭이 아니라
+2. `.claude/rules/`의 규칙 파일들과 `exceptions.md`를 읽는다.
+3. 각 파일의 `git diff`를 읽고, 규칙 파일의 위반 신호에 해당하는 라인을 찾는다.
+4. 의심 라인은 **규칙 의도에 비춰 추론**으로 확정한다 (단순 패턴 매칭이 아니라
    "이 변경이 의도를 깨는가?"). 애매하면 위반 단정 대신 ⚠️ 의심으로 표시.
+5. 위반 신호에 걸렸더라도 `exceptions.md` 허용 범위 안이면 `✅ 승인됨`으로 내린다.
 
 ## 4. 출력 형식
 
@@ -93,14 +68,15 @@ git diff main...HEAD --name-only 2>/dev/null   # (브랜치 작업 중이면) ma
 
 검토 대상: <파일 수>개 (<파일 목록>)
 
-- 규칙 1 (경쟁 패턴 통일): ✅ 통과 | ❌ 위반 | ⚠️ 의심
+- 규칙 1 (경쟁 패턴 통일): ✅ 통과 | ❌ 위반 | ⚠️ 의심 | ✅ 승인됨
   - <위반 시> file:line — 무엇이 어떻게 규칙을 어겼는지 + 인용
+  - <승인됨 시> exceptions.md 근거 한 줄 인용
 - 규칙 2 (feedback 501 stub): ...
 - 규칙 3 (테스트 위치): ...
 - 규칙 4 (인라인 hex): ...
 - 규칙 5 (concepts.json 우회): ...
 
-판정: 통과 / N건 위반 / M건 의심
+판정: 통과 / N건 위반 / M건 의심  (승인된 일탈은 위반에 세지 않음)
 권고: <위반이 있으면 어떻게 되돌릴지 한 줄>
 ```
 
